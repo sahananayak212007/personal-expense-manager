@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Expense Manager</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 760px; padding: 16px; font-family: system-ui, sans-serif; background: #f2f4f8; color: #14233c; }
+  h1 { text-align: center; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input, select, button { font: inherit; padding: 9px; border: 1px solid #c8d0dc; border-radius: 6px; flex: 1; min-width: 0; }
+  button { background: #1e5aa8; color: #fff; border: 0; cursor: pointer; }
+  .item span { flex: 1; overflow-wrap: anywhere; }
+  .item button { flex: 0; }
+  .delete { background: #b3261e; }
+</style>
+</head>
+<body>
+<h1>Personal Expense Manager</h1>
+<div class="card"><strong id="total"></strong></div>
+<form class="card" id="form">
+  <input id="title" placeholder="Title" required pattern=".*\S.*">
+  <input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required>
+  <select id="category"></select>
+  <input id="date" type="date" required>
+  <button id="save">Add Expense</button>
+</form>
+<div class="card">
+  <input id="search" type="search" placeholder="Search by title">
+  <select id="filter"><option>All</option></select>
+</div>
+<div id="list"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+['Food', 'Travel', 'Shopping', 'Bills', 'Health', 'Other'].forEach((c) => {
+  $('category').add(new Option(c));
+  $('filter').add(new Option(c));
+});
+
+let expenses = [];
+try { expenses = JSON.parse(localStorage.getItem('expenses-html')) || []; } catch {}
+let editId = null;
+
+function render() {
+  try { localStorage.setItem('expenses-html', JSON.stringify(expenses)); } catch {}
+  $('total').textContent = 'Total: ₹' + expenses.reduce((sum, e) => sum + e.amount, 0).toFixed(2);
+  const text = $('search').value.toLowerCase();
+  const category = $('filter').value;
+  const shown = expenses.filter((e) =>
+    e.title.toLowerCase().includes(text) && (category === 'All' || e.category === category));
+  $('list').textContent = shown.length ? '' : 'No expenses to show.';
+  shown.forEach((e) => {
+    const row = document.createElement('div');
+    row.className = 'card item';
+    const info = document.createElement('span');
+    info.textContent = `${e.title} | ${e.category} | ${e.date} | ₹${e.amount.toFixed(2)}`;
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit';
+    edit.onclick = () => {
+      editId = e.id;
+      ['title', 'amount', 'category', 'date'].forEach((k) => $(k).value = e[k]);
+      $('save').textContent = 'Update';
+    };
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.className = 'delete';
+    del.onclick = () => {
+      expenses = expenses.filter((x) => x.id !== e.id);
+      if (editId === e.id) resetForm();
+      render();
+    };
+    row.append(info, edit, del);
+    $('list').append(row);
+  });
+}
+
+function resetForm() {
+  editId = null;
+  $('form').reset();
+  $('save').textContent = 'Add Expense';
+}
+
+$('form').onsubmit = (event) => {
+  event.preventDefault();
+  const data = {
+    id: editId ?? Date.now(),
+    title: $('title').value.trim(),
+    amount: Number($('amount').value),
+    category: $('category').value,
+    date: $('date').value
+  };
+  expenses = editId === null ? [data, ...expenses] : expenses.map((e) => e.id === editId ? data : e);
+  resetForm();
+  render();
+};
+$('search').oninput = render;
+$('filter').onchange = render;
+render();
+</script>
+</body>
+</html>
